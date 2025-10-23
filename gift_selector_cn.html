@@ -1,0 +1,468 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>礼物选择器 — 三层递进</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --muted:#9aa6b2;
+    --accent:#6ee7b7;
+    --glass: rgba(255,255,255,0.04);
+    --round:12px;
+    --max-width:980px;
+    font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background: linear-gradient(180deg,#071022 0%, #071428 60%);
+    color:#e6eef6;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .container{
+    width:100%;
+    max-width:var(--max-width);
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:18px;
+    padding:20px;
+    box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+    display:grid;
+    grid-template-columns: 1fr 360px;
+    gap:18px;
+    align-items:start;
+  }
+
+  .wizard{
+    background:var(--card);
+    border-radius:14px;
+    padding:18px;
+    min-height:480px;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+  .header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .title{
+    font-size:20px;
+    font-weight:700;
+  }
+  .subtitle{font-size:13px;color:var(--muted)}
+  .progress{
+    height:8px;
+    background:var(--glass);
+    border-radius:999px;
+    overflow:hidden;
+    margin-top:8px;
+  }
+  .progress > i{
+    display:block;
+    height:100%;
+    width:0%;
+    background: linear-gradient(90deg, var(--accent), #60a5fa);
+    transition: width 420ms cubic-bezier(.2,.9,.2,1);
+  }
+  .steps{display:flex;gap:8px;justify-content:space-between;margin-top:8px}
+  .step-ind{flex:1;text-align:center;font-size:12px;color:var(--muted)}
+
+  .card{
+    background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));
+    border-radius:12px;
+    padding:12px;
+  }
+
+  .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:10px}
+  .choice{
+    border-radius:10px;
+    padding:12px;
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.04);
+    cursor:pointer;
+    transition:transform .16s ease, box-shadow .16s ease, border-color .16s;
+    display:flex;
+    gap:10px;
+    align-items:center;
+  }
+  .choice:hover{transform:translateY(-6px); box-shadow: 0 8px 20px rgba(0,0,0,0.45)}
+  .choice.selected{
+    border-color: rgba(110,231,183,0.18);
+    box-shadow: 0 10px 30px rgba(110,231,183,0.06);
+    background: linear-gradient(90deg, rgba(110,231,183,0.02), rgba(96,165,250,0.02));
+  }
+  .emoji{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.02)}
+  .label{font-weight:700;font-size:14px}
+  .desc{font-size:12px;color:var(--muted);margin-top:6px}
+
+  .nav{margin-top:auto;display:flex;gap:10px;justify-content:space-between;align-items:center}
+  button{padding:10px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:700;background:linear-gradient(90deg,#0ea5a5,#7c3aed);color:white;box-shadow:0 6px 18px rgba(0,0,0,0.45)}
+  button.ghost{background:transparent;color:var(--muted);box-shadow:none;border:1px solid rgba(255,255,255,0.03)}
+  button[disabled]{opacity:0.45;cursor:not-allowed}
+
+  .summary{min-height:480px;background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .pill{background:rgba(255,255,255,0.02);padding:8px 10px;border-radius:999px;font-size:13px;color:var(--muted);display:inline-block}
+  .result{margin-top:8px;display:flex;flex-direction:column;gap:10px}
+  .gift{padding:10px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.03);display:flex;gap:10px;align-items:center}
+  .thumb{width:56px;height:56px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px}
+  .meta .name{font-weight:700}
+  .meta .why{font-size:13px;color:var(--muted);margin-top:6px}
+  .footer-note{font-size:12px;color:var(--muted);margin-top:8px}
+
+  @media (max-width:980px){.container{grid-template-columns:1fr;padding:12px}.summary{order:2}}
+</style>
+</head>
+<body>
+  <div class="container" role="application" aria-labelledby="appTitle">
+    <div class="wizard" id="wizard">
+      <div class="header">
+        <div>
+          <div class="title" id="appTitle">礼物选择器</div>
+          <div class="subtitle">三步完成，快速找到合适礼物</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:12px;color:var(--muted)">进度</div>
+          <div style="font-weight:700;font-size:14px">第 <span id="currentStepLabel">1</span> 步 / 3</div>
+        </div>
+      </div>
+
+      <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+      <div class="steps" aria-hidden="true">
+        <div class="step-ind">送给谁</div>
+        <div class="step-ind">场合</div>
+        <div class="step-ind">预算/偏好</div>
+      </div>
+
+      <div id="stepContent" class="card" aria-live="polite">
+        <div class="step" data-step="1">
+          <h3>请选择收礼对象</h3>
+          <p class="subtitle">选择最符合的人</p>
+          <div class="choices" role="list" id="recipients">
+            <div class="choice" role="listitem" tabindex="0" data-value="boyfriend"><div class="emoji">💑</div><div><div class="label">男朋友</div><div class="desc">恋人/男友</div></div></div>
+            <div class="choice" role="listitem" tabindex="0" data-value="girlfriend"><div class="emoji">💃</div><div><div class="label">女朋友</div><div class="desc">恋人/女友</div></div></div>
+            <div class="choice" role="listitem" tabindex="0" data-value="parent"><div class="emoji">👪</div><div><div class="label">父母</div><div class="desc">爸爸或妈妈</div></div></div>
+            <div class="choice" role="listitem" tabindex="0" data-value="colleague"><div class="emoji">💼</div><div><div class="label">同事</div><div class="desc">同事或上司</div></div></div>
+            <div class="choice" role="listitem" tabindex="0" data-value="child"><div class="emoji">🧸</div><div><div class="label">孩子</div><div class="desc">小朋友或青少年</div></div></div>
+          </div>
+        </div>
+
+        <div class="step" data-step="2" style="display:none">
+          <h3>请选择送礼场合</h3>
+          <p class="subtitle">场合会影响推荐风格</p>
+          <div class="choices" role="list" id="occasions">
+            <div class="choice" role="listitem" tabindex="0" data-value="birthday"><div class="emoji">🎂</div><div><div class="label">生日</div><div class="desc">庆祝生日</div></div></div>
+            <div class="choice" role="listitem" tabindex="0" data-value="valentine"><div class="emoji">💘</div><div><div class="label">情人节</div><div class="desc">浪漫时刻</div></div></div>
+            <div class="choice" role="listitem" tabindex="0" data-value="graduation"><div class="emoji">🎓</div><div><div class="label">毕业</div><div class="desc">纪念学业完成</div></div></div>
+            <div class="choice" role="listitem" tabindex="0" data-value="christmas"><div class="emoji">🎄</div><div><div class="label">圣诞节</div><div class="desc">节日氛围</div></div></div>
+            <div class="choice" role="listitem" tabindex="0" data-value="anniversary"><div class="emoji">💝</div><div><div class="label">纪念日</div><div class="desc">特别的日子</div></div></div>
+          </div>
+        </div>
+
+        <div class="step" data-step="3" style="display:none">
+          <h3>预算与偏好</h3>
+          <p class="subtitle">选择预算范围并可选择偏好类型（最多两项）</p>
+
+          <div class="card" style="margin-bottom:12px">
+            <label style="font-weight:700;font-size:13px">请选择预算</label>
+            <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+              <select id="budget" aria-label="预算">
+                <option value="under100">100元以内</option>
+                <option value="100-300">100 - 300 元</option>
+                <option value="300-800">300 - 800 元</option>
+                <option value="800plus">800元以上</option>
+              </select>
+              <div class="pill" id="budgetLabel">100 - 300 元</div>
+            </div>
+          </div>
+
+          <div>
+            <label style="font-weight:700;font-size:13px">兴趣偏好（最多选 2 项）</label>
+            <div class="choices" role="list" id="interests">
+              <div class="choice" role="listitem" tabindex="0" data-value="tech"><div class="emoji">💻</div><div><div class="label">数码/科技</div><div class="desc">电子产品、配件</div></div></div>
+              <div class="choice" role="listitem" tabindex="0" data-value="fashion"><div class="emoji">👗</div><div><div class="label">时尚/配件</div><div class="desc">服饰、包饰</div></div></div>
+              <div class="choice" role="listitem" tabindex="0" data-value="hobby"><div class="emoji">🎨</div><div><div class="label">兴趣/手工</div><div class="desc">手作、工具</div></div></div>
+              <div class="choice" role="listitem" tabindex="0" data-value="food"><div class="emoji">🍰</div><div><div class="label">美食/零食</div><div class="desc">小吃、礼盒</div></div></div>
+              <div class="choice" role="listitem" tabindex="0" data-value="wellness"><div class="emoji">🧘</div><div><div class="label">健康/美疗</div><div class="desc">护肤、保养</div></div></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="nav">
+        <button class="ghost" id="backBtn" disabled aria-disabled="true">上一步</button>
+        <div style="display:flex;gap:8px">
+          <button class="ghost" id="resetBtn">重置</button>
+          <button id="nextBtn">下一步</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="summary" aria-label="摘要">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>摘要</h3>
+        <div class="pill" id="summaryPill">3 步</div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:13px;color:var(--muted)">收礼对象</div>
+            <div id="sumRecipient" style="font-weight:700">—</div>
+          </div>
+          <div id="recEmoji" style="font-size:22px">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:13px;color:var(--muted)">场合</div>
+            <div id="sumOccasion" style="font-weight:700">—</div>
+          </div>
+          <div id="occEmoji" style="font-size:22px">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:13px;color:var(--muted)">预算</div>
+            <div id="sumBudget" style="font-weight:700">—</div>
+          </div>
+          <div>
+            <div style="font-size:13px;color:var(--muted)">兴趣</div>
+            <div id="sumInterests" style="font-weight:700">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h4 style="margin:6px 0 8px 0">推荐礼物</h4>
+        <div class="result" id="results" aria-live="polite">
+          <div style="color:var(--muted)">完成选择后会在这里显示推荐。</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:auto">
+        <button id="copyBtn" class="ghost">复制选择</button>
+        <button id="downloadBtn">下载 HTML</button>
+      </div>
+
+      <div class="footer-note">由礼物选择器生成 · 可自定义商品库</div>
+    </aside>
+  </div>
+
+<script>
+(function(){
+  const state = {
+    step:1,
+    recipient:null,
+    occasion:null,
+    budget:'100-300',
+    interests:[]
+  };
+
+  const catalog = [
+    {id:1,tags:['girlfriend','anniversary','fashion'],name:'定制项链',emoji:'💎',price:320,why:'浪漫且有纪念意义'},
+    {id:2,tags:['boyfriend','birthday','tech'],name:'蓝牙耳机',emoji:'🎧',price:250,why:'实用且受欢迎'},
+    {id:3,tags:['parent','christmas','wellness'],name:'养生茶礼盒',emoji:'🍵',price:120,why:'关怀长辈的选择'},
+    {id:4,tags:['child','birthday','hobby'],name:'儿童益智玩具',emoji:'🧸',price:80,why:'寓教于乐'},
+    {id:5,tags:['colleague','graduation','tech'],name:'移动电源',emoji:'🔋',price:90,why:'职场实用礼品'},
+    {id:6,tags:['girlfriend','valentine','food'],name:'手工巧克力礼盒',emoji:'🍫',price:150,why:'甜蜜又精致'},
+    {id:7,tags:['boyfriend','anniversary','tech'],name:'智能相框',emoji:'🖼️',price:420,why:'展示回忆'},
+    {id:8,tags:['parent','anniversary','fashion'],name:'真丝围巾',emoji:'🧣',price:360,why:'优雅且保值'},
+    {id:9,tags:['child','christmas','hobby'],name:'科学实验套装',emoji:'🔬',price:200,why:'启发兴趣'},
+    {id:10,tags:['colleague','christmas','wellness'],name:'桌面绿植套装',emoji:'🪴',price:60,why:'办公桌好物'},
+    {id:11,tags:['tech'],name:'无线充电器',emoji:'🔌',price:180,why:'现代便捷'},
+    {id:12,tags:['fashion'],name:'潮流单肩包',emoji:'👜',price:220,why:'日常实用'},
+    {id:13,tags:['hobby'],name:'画画套装',emoji:'🖌️',price:90,why:'创意表达'},
+    {id:14,tags:['food'],name:'进口零食大礼包',emoji:'🧺',price:140,why:'适合分享'},
+    {id:15,tags:['wellness'],name:'香薰蜡烛套装',emoji:'🕯️',price:130,why:'放松身心'}
+  ];
+
+  // refs
+  const progressBar = document.getElementById('progressBar');
+  const currentStepLabel = document.getElementById('currentStepLabel');
+  const steps = [...document.querySelectorAll('.step')];
+  const backBtn = document.getElementById('backBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const recipients = document.getElementById('recipients');
+  const occasions = document.getElementById('occasions');
+  const interests = document.getElementById('interests');
+  const budgetSelect = document.getElementById('budget');
+  const budgetLabel = document.getElementById('budgetLabel');
+  const results = document.getElementById('results');
+  const sumRecipient = document.getElementById('sumRecipient');
+  const recEmoji = document.getElementById('recEmoji');
+  const sumOccasion = document.getElementById('sumOccasion');
+  const occEmoji = document.getElementById('occEmoji');
+  const sumBudget = document.getElementById('sumBudget');
+  const sumInterests = document.getElementById('sumInterests');
+  const copyBtn = document.getElementById('copyBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  function renderProgress(){
+    const pct = (state.step - 1) / 2 * 100;
+    progressBar.style.width = pct + '%';
+    currentStepLabel.textContent = state.step;
+    backBtn.disabled = state.step === 1;
+    backBtn.setAttribute('aria-disabled', state.step===1 ? 'true' : 'false');
+    nextBtn.textContent = state.step === 3 ? '查看推荐' : '下一步';
+  }
+
+  function showStep(n){
+    steps.forEach(s => s.style.display = +s.getAttribute('data-step') === n ? '' : 'none');
+    state.step = n;
+    renderProgress();
+    // focus first choice
+    setTimeout(()=>{
+      const cur = document.querySelector('.step:not([style*="display: none"]) .choice');
+      if(cur) cur.focus();
+    },120);
+  }
+
+  function wireSingle(container, key){
+    container.addEventListener('click', (e)=>{
+      const el = e.target.closest('.choice'); if(!el) return;
+      const val = el.dataset.value;
+      [...container.querySelectorAll('.choice')].forEach(c=>c.classList.remove('selected'));
+      el.classList.add('selected');
+      state[key] = val;
+      updateSummary();
+    });
+    container.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); e.target.click(); } });
+  }
+
+  function wireMulti(container, key, max=2){
+    container.addEventListener('click', (e)=>{
+      const el = e.target.closest('.choice'); if(!el) return;
+      const val = el.dataset.value;
+      const idx = state[key].indexOf(val);
+      if(idx>-1){ state[key].splice(idx,1); el.classList.remove('selected'); }
+      else {
+        if(state[key].length >= max){ el.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:260}); return; }
+        state[key].push(val); el.classList.add('selected');
+      }
+      updateSummary();
+    });
+    container.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); e.target.click(); }});
+  }
+
+  function updateSummary(){
+    const recMap = {boyfriend:'男朋友',girlfriend:'女朋友',parent:'父母',colleague:'同事',child:'孩子'};
+    const emojiMap = {boyfriend:'💑',girlfriend:'💃',parent:'👪',colleague:'💼',child:'🧸'};
+    const occMap = {birthday:'生日',valentine:'情人节',graduation:'毕业',christmas:'圣诞节',anniversary:'纪念日'};
+    const occEmoji = {birthday:'🎂',valentine:'💘',graduation:'🎓',christmas:'🎄',anniversary:'💝'};
+
+    sumRecipient.textContent = state.recipient ? recMap[state.recipient] : '—';
+    recEmoji.textContent = state.recipient ? emojiMap[state.recipient] : '—';
+    sumOccasion.textContent = state.occasion ? occMap[state.occasion] : '—';
+    occEmoji.textContent = state.occasion ? occEmoji[state.occasion] : '—';
+    sumBudget.textContent = budgetLabel.textContent = (function(v){
+      if(v==='under100') return '100元以内';
+      if(v==='100-300') return '100 - 300 元';
+      if(v==='300-800') return '300 - 800 元';
+      return '800元以上';
+    })(state.budget);
+    sumInterests.textContent = state.interests.length ? state.interests.map(x=>{
+      return {'tech':'数码','fashion':'时尚','hobby':'兴趣','food':'美食','wellness':'健康'}[x];
+    }).join('，') : '—';
+
+    if(state.step === 3) renderResults();
+  }
+
+  function renderResults(){
+    // scoring
+    const scored = catalog.map(item=>{
+      let score=0;
+      if(state.recipient && item.tags.includes(state.recipient)) score+=3;
+      if(state.occasion && item.tags.includes(state.occasion)) score+=2;
+      state.interests.forEach(i=>{ if(item.tags.includes(i)) score+=1; });
+      // budget mapping
+      const budgetRanges = {
+        'under100': [0,100],
+        '100-300':[100,300],
+        '300-800':[300,800],
+        '800plus':[800,99999]
+      };
+      const [min,max] = budgetRanges[state.budget] || [0,99999];
+      if(item.price >= min && item.price <= max) score+=1;
+      if(item.price > max*1.6) score-=1;
+      return {...item,score};
+    });
+    scored.sort((a,b)=>b.score - a.score || Math.abs(a.price - ((function(){const map={'under100':50,'100-300':200,'300-800':550,'800plus':1000}; return map[state.budget]})())) - Math.abs(b.price - ((function(){const map={'under100':50,'100-300':200,'300-800':550,'800plus':1000}; return map[state.budget]})())));
+    const top = scored.filter(s=>s.score>=1).slice(0,6);
+    results.innerHTML = '';
+    if(top.length===0){ results.innerHTML = '<div style="color:var(--muted)">未找到匹配项。尝试调整预算或偏好。</div>'; return; }
+    top.forEach(it=>{
+      const div = document.createElement('div'); div.className='gift';
+      div.innerHTML = `<div class="thumb">${it.emoji}</div><div class="meta"><div class="name">${it.name} <span style="font-size:12px;color:var(--muted);font-weight:600"> — ¥${it.price}</span></div><div class="why">${it.why}</div></div>`;
+      results.appendChild(div);
+    });
+  }
+
+  backBtn.addEventListener('click', ()=>{ if(state.step>1) showStep(state.step-1); });
+  nextBtn.addEventListener('click', ()=>{
+    if(state.step < 3) { showStep(state.step+1); }
+    else {
+      if(!state.recipient || !state.occasion){ alert('请先选择收礼对象和场合以获得更好推荐。'); return; }
+      renderResults();
+      results.animate([{opacity:0.6},{opacity:1}],{duration:240});
+    }
+  });
+
+  resetBtn.addEventListener('click', ()=>{
+    state.step=1; state.recipient=null; state.occasion=null; state.budget='100-300'; state.interests=[];
+    [...document.querySelectorAll('.choice')].forEach(c=>c.classList.remove('selected'));
+    budgetSelect.value = state.budget;
+    showStep(1);
+    updateSummary();
+    results.innerHTML = '<div style="color:var(--muted)">完成选择后会在这里显示推荐。</div>';
+  });
+
+  budgetSelect.addEventListener('change', (e)=>{ state.budget = e.target.value; updateSummary(); });
+
+  wireSingle(recipients, 'recipient');
+  wireSingle(occasions, 'occasion');
+  wireMulti(interests, 'interests', 2);
+
+  copyBtn.addEventListener('click', async ()=>{
+    const text = `收礼对象: ${sumRecipient.textContent}\n场合: ${sumOccasion.textContent}\n预算: ${sumBudget.textContent}\n兴趣: ${sumInterests.textContent}\n推荐:\n` + Array.from(results.querySelectorAll('.gift')).slice(0,5).map(g=>{
+      const name = g.querySelector('.name').textContent;
+      const why = g.querySelector('.why').textContent;
+      return `- ${name} — ${why}`;
+    }).join('\n');
+    try{ await navigator.clipboard.writeText(text); copyBtn.textContent='已复制'; setTimeout(()=>copyBtn.textContent='复制选择',1200); }catch(e){ alert('复制失败，请手动选择复制文本。'); }
+  });
+
+  downloadBtn.addEventListener('click', ()=>{
+    const html = '<!doctype html>\\n' + document.documentElement.outerHTML;
+    const blob = new Blob([html], {type:'text/html'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'gift_selector_cn.html';
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); },600);
+    downloadBtn.textContent='已下载'; setTimeout(()=>downloadBtn.textContent='下载 HTML',1200);
+  });
+
+  // init
+  document.getElementById('budget').value = state.budget;
+  showStep(1);
+  updateSummary();
+
+  window._giftSelectorState = state;
+})();
+</script>
+</body>
+</html>
